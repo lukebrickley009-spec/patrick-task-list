@@ -1,0 +1,243 @@
+body {
+  background:
+    radial-gradient(circle at top left, rgba(63, 81, 181, 0.18), transparent 34rem),
+    #0b0f17;
+  color: #f4f7fb;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.app-frame {
+  max-width: 1180px;
+}
+
+.eyebrow {
+  color: #91a3bd;
+  font-size: 0.78rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.display-title {
+  font-size: clamp(2rem, 5vw, 3.25rem);
+  font-weight: 750;
+  letter-spacing: 0;
+}
+
+.summary-pill {
+  align-self: flex-start;
+  background: #131a26;
+  border: 1px solid #263244;
+  border-radius: 8px;
+  color: #dbe7f6;
+  font-weight: 700;
+  padding: 0.55rem 0.9rem;
+}
+
+.add-task-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px 190px auto;
+  gap: 1rem;
+  align-items: end;
+}
+
+.card {
+  border-radius: 8px;
+}
+
+.urgency-card {
+  background: #111827;
+  border: 1px solid #223047 !important;
+  color: #edf3fb;
+}
+
+.add-card {
+  background: #111827;
+  border: 1px solid #223047 !important;
+  color: #edf3fb;
+}
+
+.recurrence-control {
+  align-items: center;
+  display: flex;
+  min-height: 48px;
+}
+
+.form-label {
+  color: #dbe7f6;
+  font-weight: 650;
+}
+
+.form-control,
+.form-select {
+  background-color: #0b1220;
+  border-color: #304158;
+  color: #f4f7fb;
+}
+
+.form-control:focus,
+.form-select:focus {
+  background-color: #0d1626;
+  border-color: #6ea8fe;
+  box-shadow: 0 0 0 0.2rem rgba(110, 168, 254, 0.2);
+  color: #fff;
+}
+
+.form-control::placeholder {
+  color: #8090a8;
+}
+
+.form-check-input {
+  background-color: #0b1220;
+  border-color: #40536e;
+}
+
+.btn {
+  border-radius: 8px;
+}
+
+.btn-primary {
+  background: #5b8def;
+  border-color: #5b8def;
+  color: #07111f;
+  font-weight: 750;
+}
+
+.btn-primary:hover,
+.btn-primary:focus {
+  background: #78a3ff;
+  border-color: #78a3ff;
+  color: #07111f;
+}
+
+.task-groups {
+  min-width: 0;
+}
+
+.urgency-card .card-header {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 1rem 1.1rem;
+}
+
+.urgency-card-high .card-header {
+  background: linear-gradient(90deg, rgba(220, 53, 69, 0.28), rgba(220, 53, 69, 0.08));
+  color: #ffd6db;
+}
+
+.urgency-card-medium .card-header {
+  background: linear-gradient(90deg, rgba(255, 159, 67, 0.28), rgba(255, 159, 67, 0.08));
+  color: #ffe2bd;
+}
+
+.urgency-card-low .card-header {
+  background: linear-gradient(90deg, rgba(25, 135, 84, 0.28), rgba(25, 135, 84, 0.08));
+  color: #c9f7df;
+}
+
+.urgency-card .badge {
+  background: rgba(12, 18, 29, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e9f0fa;
+}
+
+.task-row {
+  align-items: center;
+  background: #111827;
+  border-color: #223047;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1rem;
+  padding: 1rem 1.1rem;
+}
+
+.task-title {
+  overflow-wrap: anywhere;
+}
+
+.task-actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
+.calendar-btn {
+  white-space: nowrap;
+}
+
+.empty-state {
+  color: #9aa8ba;
+  padding: 1.25rem;
+}
+
+.urgency-dot {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+}
+
+.urgency-high {
+  background: #ff5a6a;
+  box-shadow: 0 0 0 4px rgba(255, 90, 106, 0.12);
+}
+
+.urgency-medium {
+  background: #ffad4d;
+  box-shadow: 0 0 0 4px rgba(255, 173, 77, 0.12);
+}
+
+.urgency-low {
+  background: #45d483;
+  box-shadow: 0 0 0 4px rgba(69, 212, 131, 0.12);
+}
+
+.min-width-0 {
+  min-width: 0;
+}
+
+.app-alert {
+  border-radius: 8px;
+}
+
+.alert-success {
+  background: #123322;
+  border-color: #286347;
+  color: #d5f8e2;
+}
+
+.alert-danger {
+  background: #3b151b;
+  border-color: #7f303c;
+  color: #ffd9df;
+}
+
+@media (max-width: 991.98px) {
+  .add-task-form {
+    grid-template-columns: 1fr;
+  }
+
+  .add-task-form .btn {
+    width: 100%;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .app-shell {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+
+  .task-row {
+    align-items: stretch;
+    grid-template-columns: 1fr;
+  }
+
+  .task-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .task-actions .btn {
+    width: 100%;
+  }
+}
