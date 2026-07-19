@@ -24,3 +24,4 @@ Then open http://127.0.0.1:5000.
 ## Google Calendar
 
 Each task has an "Add to Google Calendar" link. It opens Google Calendar in a new tab with the task title and today's date prefilled as an all-day event. No Google API credentials or backend sync are required.
+# Patrick-tasks
