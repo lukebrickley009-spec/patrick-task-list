@@ -1,157 +1,254 @@
+:root {
+  color-scheme: dark;
+}
+
 body {
   background:
-    radial-gradient(circle at top left, rgba(63, 81, 181, 0.18), transparent 34rem),
-    #0b0f17;
-  color: #f4f7fb;
+    radial-gradient(circle at top left, rgba(90, 110, 255, 0.08), transparent 40rem),
+    #030304;
+  color: #f2f3f5;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
 .app-frame {
-  max-width: 1180px;
+  max-width: 1080px;
 }
 
 .eyebrow {
-  color: #91a3bd;
-  font-size: 0.78rem;
-  font-weight: 750;
-  letter-spacing: 0.08em;
+  color: #7a7f8c;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
 .display-title {
-  font-size: clamp(2rem, 5vw, 3.25rem);
-  font-weight: 750;
-  letter-spacing: 0;
+  font-size: clamp(1.85rem, 4.5vw, 2.75rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .summary-pill {
   align-self: flex-start;
-  background: #131a26;
-  border: 1px solid #263244;
-  border-radius: 8px;
-  color: #dbe7f6;
-  font-weight: 700;
-  padding: 0.55rem 0.9rem;
-}
-
-.add-task-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 220px 190px auto;
-  gap: 1rem;
-  align-items: end;
+  background: #0d0d10;
+  border: 1px solid #232329;
+  border-radius: 999px;
+  color: #d6d8de;
+  font-weight: 650;
+  font-size: 0.85rem;
+  padding: 0.5rem 1rem;
 }
 
 .card {
-  border-radius: 8px;
-}
-
-.urgency-card {
-  background: #111827;
-  border: 1px solid #223047 !important;
-  color: #edf3fb;
+  background: #0a0a0c;
+  border-radius: 16px !important;
 }
 
 .add-card {
-  background: #111827;
-  border: 1px solid #223047 !important;
-  color: #edf3fb;
+  border: 1px solid #1c1c22 !important;
 }
 
-.recurrence-control {
-  align-items: center;
+.add-task-form {
+  align-items: flex-end;
   display: flex;
-  min-height: 48px;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.field-title {
+  flex: 2 1 240px;
+}
+
+.field-due {
+  flex: 1 1 170px;
+}
+
+.field-location {
+  flex: 1.3 1 200px;
+}
+
+.field-recurrence {
+  flex: 1.2 1 190px;
+}
+
+.field-interval {
+  flex: 1 1 160px;
+}
+
+.field-submit {
+  flex: 0 0 auto;
+  margin-left: auto;
 }
 
 .form-label {
-  color: #dbe7f6;
-  font-weight: 650;
+  color: #a8acb8;
+  font-size: 0.82rem;
+  font-weight: 600;
 }
 
 .form-control,
-.form-select {
-  background-color: #0b1220;
-  border-color: #304158;
-  color: #f4f7fb;
+.form-select,
+.input-group-text {
+  background-color: #0f0f13;
+  border-color: #26262e;
+  color: #f2f3f5;
 }
 
 .form-control:focus,
 .form-select:focus {
-  background-color: #0d1626;
-  border-color: #6ea8fe;
-  box-shadow: 0 0 0 0.2rem rgba(110, 168, 254, 0.2);
+  background-color: #121217;
+  border-color: #5b7cff;
+  box-shadow: 0 0 0 0.2rem rgba(91, 124, 255, 0.18);
   color: #fff;
 }
 
 .form-control::placeholder {
-  color: #8090a8;
-}
-
-.form-check-input {
-  background-color: #0b1220;
-  border-color: #40536e;
+  color: #61646f;
 }
 
 .btn {
-  border-radius: 8px;
+  border-radius: 10px;
+  font-weight: 600;
 }
 
 .btn-primary {
-  background: #5b8def;
-  border-color: #5b8def;
-  color: #07111f;
-  font-weight: 750;
+  background: #5b7cff;
+  border-color: #5b7cff;
+  color: #05050a;
 }
 
 .btn-primary:hover,
 .btn-primary:focus {
-  background: #78a3ff;
-  border-color: #78a3ff;
-  color: #07111f;
+  background: #7a95ff;
+  border-color: #7a95ff;
+  color: #05050a;
+}
+
+.btn-outline-primary {
+  border-color: #33384a;
+  color: #b9c3ff;
+}
+
+.btn-outline-primary:hover {
+  background: #5b7cff;
+  border-color: #5b7cff;
+  color: #05050a;
+}
+
+.btn-outline-danger {
+  border-color: #3a2126;
+  color: #ff8f9b;
+}
+
+.btn-outline-danger:hover {
+  background: #ff4d5e;
+  border-color: #ff4d5e;
+  color: #1a0306;
 }
 
 .task-groups {
   min-width: 0;
 }
 
+.urgency-card {
+  border: 1px solid #1c1c22 !important;
+  border-left: 3px solid var(--accent) !important;
+}
+
 .urgency-card .card-header {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  padding: 1rem 1.1rem;
+  background: transparent;
+  border-bottom: 1px solid #17171c;
+  color: #d6d8de;
+  padding: 0.9rem 1.1rem;
 }
 
-.urgency-card-high .card-header {
-  background: linear-gradient(90deg, rgba(220, 53, 69, 0.28), rgba(220, 53, 69, 0.08));
-  color: #ffd6db;
-}
-
-.urgency-card-medium .card-header {
-  background: linear-gradient(90deg, rgba(255, 159, 67, 0.28), rgba(255, 159, 67, 0.08));
-  color: #ffe2bd;
-}
-
-.urgency-card-low .card-header {
-  background: linear-gradient(90deg, rgba(25, 135, 84, 0.28), rgba(25, 135, 84, 0.08));
-  color: #c9f7df;
+.urgency-card .card-header h2 {
+  font-weight: 650;
+  letter-spacing: 0.01em;
 }
 
 .urgency-card .badge {
-  background: rgba(12, 18, 29, 0.76);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #e9f0fa;
+  background: #131318;
+  border: 1px solid #26262e;
+  color: #babdc6;
+  font-weight: 600;
+}
+
+.urgency-card-overdue { --accent: #ff3b5c; }
+.urgency-card-today { --accent: #ff7a45; }
+.urgency-card-this-week { --accent: #ffb020; }
+.urgency-card-this-month { --accent: #2dd4a7; }
+.urgency-card-next-few-months { --accent: #4f8dfd; }
+.urgency-card-no-due-date { --accent: #7d8494; }
+
+.urgency-dot {
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+  display: inline-block;
+  height: 0.65rem;
+  width: 0.65rem;
+  background: var(--accent);
+}
+
+.urgency-overdue {
+  animation: pulse-overdue 2.2s ease-in-out infinite;
+}
+
+@keyframes pulse-overdue {
+  0%, 100% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent); }
+  50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent) 32%, transparent); }
 }
 
 .task-row {
   align-items: center;
-  background: #111827;
-  border-color: #223047;
+  background: transparent;
+  border-color: #17171c !important;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
   gap: 1rem;
+  grid-template-columns: minmax(0, 1fr) auto;
   padding: 1rem 1.1rem;
 }
 
 .task-title {
   overflow-wrap: anywhere;
+}
+
+.task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.45rem;
+}
+
+.meta-chip {
+  background: #131318;
+  border: 1px solid #26262e;
+  border-radius: 999px;
+  color: #b7bac3;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 0.22rem 0.65rem;
+}
+
+.meta-due-overdue {
+  background: rgba(255, 59, 92, 0.12);
+  border-color: rgba(255, 59, 92, 0.4);
+  color: #ff8fa0;
+}
+
+.meta-due-today {
+  background: rgba(255, 122, 69, 0.12);
+  border-color: rgba(255, 122, 69, 0.4);
+  color: #ffb08a;
+}
+
+.meta-location::before {
+  content: "\1F4CD  ";
+}
+
+.meta-recurrence::before {
+  content: "\21BB  ";
 }
 
 .task-actions {
@@ -164,56 +261,45 @@ body {
   white-space: nowrap;
 }
 
-.empty-state {
-  color: #9aa8ba;
-  padding: 1.25rem;
-}
-
-.urgency-dot {
-  display: inline-block;
-  width: 0.75rem;
-  height: 0.75rem;
-  border-radius: 50%;
-}
-
-.urgency-high {
-  background: #ff5a6a;
-  box-shadow: 0 0 0 4px rgba(255, 90, 106, 0.12);
-}
-
-.urgency-medium {
-  background: #ffad4d;
-  box-shadow: 0 0 0 4px rgba(255, 173, 77, 0.12);
-}
-
-.urgency-low {
-  background: #45d483;
-  box-shadow: 0 0 0 4px rgba(69, 212, 131, 0.12);
-}
-
-.min-width-0 {
-  min-width: 0;
+.empty-state-global {
+  color: #74788a;
+  padding: 2.5rem 1rem;
+  text-align: center;
 }
 
 .app-alert {
-  border-radius: 8px;
+  border-radius: 10px;
 }
 
 .alert-success {
-  background: #123322;
-  border-color: #286347;
-  color: #d5f8e2;
+  background: #0c1f16;
+  border-color: #1f4a33;
+  color: #b9f3d2;
 }
 
 .alert-danger {
-  background: #3b151b;
-  border-color: #7f303c;
-  color: #ffd9df;
+  background: #2a1015;
+  border-color: #63202b;
+  color: #ffc4cc;
 }
 
-@media (max-width: 991.98px) {
+@media (max-width: 767.98px) {
   .add-task-form {
-    grid-template-columns: 1fr;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .field-title,
+  .field-due,
+  .field-location,
+  .field-recurrence,
+  .field-interval,
+  .field-submit {
+    flex-basis: auto;
+  }
+
+  .field-submit {
+    margin-left: 0;
   }
 
   .add-task-form .btn {

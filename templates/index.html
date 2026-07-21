@@ -15,13 +15,11 @@
       <div class="mx-auto app-frame">
         <header class="d-flex flex-column flex-md-row align-items-md-end justify-content-between gap-3 mb-4">
           <div>
-            <p class="eyebrow mb-1">Today</p>
-            <h1 class="display-title mb-1">Task List</h1>
-            <p class="text-body-secondary mb-0">Grouped by urgency with quick Google Calendar links.</p>
+            <p class="eyebrow mb-1">Task List</p>
+            <h1 class="display-title mb-1">Everything on deck</h1>
+            <p class="text-body-secondary mb-0">Grouped by due date, with location and recurrence at a glance.</p>
           </div>
-          <div class="summary-pill">
-            {{ grouped_tasks.values() | map('length') | sum }} total
-          </div>
+          <div class="summary-pill">{{ total_tasks }} total</div>
         </header>
 
         {% with messages = get_flashed_messages(with_categories=true) %}
@@ -37,11 +35,11 @@
           {% endif %}
         {% endwith %}
 
-        <section class="card add-card border-0 shadow-sm mb-4">
+        <section class="card add-card border-0 mb-4">
           <div class="card-body p-4">
             <h2 class="h5 mb-3">Add Task</h2>
             <form action="{{ url_for('add_task') }}" method="post" class="add-task-form">
-              <div>
+              <div class="field-title">
                 <label for="title" class="form-label">Title</label>
                 <input
                   id="title"
@@ -53,78 +51,120 @@
                 >
               </div>
 
-              <div>
-                <label for="urgency" class="form-label">Urgency</label>
-                <select id="urgency" name="urgency" class="form-select form-select-lg">
-                  {% for urgency in urgency_options %}
-                    <option value="{{ urgency }}">{{ urgency }}</option>
+              <div class="field-due">
+                <label for="due_date" class="form-label">Due date</label>
+                <input id="due_date" name="due_date" class="form-control form-control-lg" type="date">
+              </div>
+
+              <div class="field-location">
+                <label for="location" class="form-label">Location</label>
+                <input
+                  id="location"
+                  name="location"
+                  class="form-control form-control-lg"
+                  type="text"
+                  list="location-options"
+                  placeholder="e.g. Kitchen, Office, Plane"
+                  autocomplete="off"
+                >
+                <datalist id="location-options">
+                  {% for loc in locations %}
+                    <option value="{{ loc }}"></option>
                   {% endfor %}
+                </datalist>
+              </div>
+
+              <div class="field-recurrence">
+                <label for="recurrence_type" class="form-label">Recurrence</label>
+                <select id="recurrence_type" name="recurrence_type" class="form-select form-select-lg">
+                  <option value="none" selected>Does not repeat</option>
+                  <option value="daily">Daily</option>
+                  <option value="every_n_days">Every few days&hellip;</option>
+                  <option value="weekly">Weekly</option>
+                  <option value="monthly">Monthly</option>
                 </select>
               </div>
 
-              <div class="form-check form-switch recurrence-control">
-                <input
-                  id="is_recurring"
-                  name="is_recurring"
-                  class="form-check-input"
-                  type="checkbox"
-                  role="switch"
-                >
-                <label class="form-check-label" for="is_recurring">Recurring task</label>
+              <div class="field-interval d-none" id="recurrence-interval-wrap">
+                <label for="recurrence_interval" class="form-label">Every</label>
+                <div class="input-group input-group-lg">
+                  <input
+                    id="recurrence_interval"
+                    name="recurrence_interval"
+                    class="form-control"
+                    type="number"
+                    min="2"
+                    max="365"
+                    value="2"
+                  >
+                  <span class="input-group-text">days</span>
+                </div>
               </div>
 
-              <button type="submit" class="btn btn-primary btn-lg">Add task</button>
+              <button type="submit" class="btn btn-primary btn-lg field-submit">Add task</button>
             </form>
           </div>
         </section>
 
         <section class="task-groups">
-            {% for urgency, tasks in grouped_tasks.items() %}
-              <article class="card urgency-card urgency-card-{{ urgency | lower }} border-0 shadow-sm mb-4">
+          {% set has_tasks = total_tasks > 0 %}
+          {% if not has_tasks %}
+            <p class="empty-state-global">No tasks yet &mdash; add one above to get started.</p>
+          {% endif %}
+
+          {% for category in category_order %}
+            {% set tasks = grouped_tasks[category] %}
+            {% if tasks %}
+              {% set slug = category | lower | replace(' ', '-') %}
+              <article class="card urgency-card urgency-card-{{ slug }} border-0 mb-4">
                 <div class="card-header d-flex align-items-center justify-content-between gap-3">
                   <div class="d-flex align-items-center gap-2">
-                    <span class="urgency-dot urgency-{{ urgency | lower }}"></span>
-                    <h2 class="h5 mb-0">{{ urgency }}</h2>
+                    <span class="urgency-dot urgency-{{ slug }}"></span>
+                    <h2 class="h6 mb-0">{{ category }}</h2>
                   </div>
                   <span class="badge rounded-pill">{{ tasks | length }}</span>
                 </div>
 
                 <div class="card-body p-0">
-                  {% if tasks %}
-                    <div class="list-group list-group-flush">
-                      {% for task in tasks %}
-                        <div class="list-group-item task-row">
-                          <div class="task-main">
-                            <div class="fw-semibold task-title">{{ task.title }}</div>
-                            <div class="small text-body-secondary mt-1">
-                              {{ 'Recurring' if task.is_recurring else 'One-time' }}
-                            </div>
-                          </div>
-                          <div class="task-actions">
-                            <a
-                              class="btn btn-outline-primary btn-sm calendar-btn"
-                              href="{{ calendar_url_for_task(task) }}"
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              Add to Google Calendar
-                            </a>
-                            <form action="{{ url_for('delete_task', task_id=task.id) }}" method="post">
-                              <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
-                            </form>
+                  <div class="list-group list-group-flush">
+                    {% for task in tasks %}
+                      <div class="list-group-item task-row">
+                        <div class="task-main">
+                          <div class="fw-semibold task-title">{{ task.title }}</div>
+                          <div class="task-meta">
+                            {% if task.due_display %}
+                              <span class="meta-chip meta-due-{{ slug }}">{{ task.due_display }}</span>
+                            {% endif %}
+                            {% if task.location %}
+                              <span class="meta-chip meta-location">{{ task.location }}</span>
+                            {% endif %}
+                            <span class="meta-chip meta-recurrence">{{ task.recurrence_display }}</span>
                           </div>
                         </div>
-                      {% endfor %}
-                    </div>
-                  {% else %}
-                    <p class="empty-state mb-0">No {{ urgency | lower }} urgency tasks yet.</p>
-                  {% endif %}
+                        <div class="task-actions">
+                          <a
+                            class="btn btn-outline-primary btn-sm calendar-btn"
+                            href="{{ calendar_url_for_task(task) }}"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            Add to Google Calendar
+                          </a>
+                          <form action="{{ url_for('delete_task', task_id=task.id) }}" method="post">
+                            <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+                          </form>
+                        </div>
+                      </div>
+                    {% endfor %}
+                  </div>
                 </div>
               </article>
-            {% endfor %}
+            {% endif %}
+          {% endfor %}
         </section>
       </div>
     </main>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
   </body>
 </html>
