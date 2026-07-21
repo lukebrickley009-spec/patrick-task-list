@@ -1,0 +1,15 @@
+[Unit]
+Description=Patrick Task List (Gunicorn)
+After=network.target
+
+[Service]
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/patrick-tasks-list
+Environment="SECRET_KEY=replace-with-a-random-value"
+ExecStart=/opt/patrick-tasks-list/.venv/bin/gunicorn --workers 2 --bind 127.0.0.1:8000 app:app
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
