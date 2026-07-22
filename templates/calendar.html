@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block content %}
+        <div class="calendar-header d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+          <h1 class="h5 mb-0">{{ title }}</h1>
+          <div class="calendar-controls d-flex flex-wrap align-items-center gap-2">
+            <div class="btn-group view-switch" role="group">
+              <a class="btn btn-sm {{ 'btn-primary' if view == 'day' else 'btn-outline-primary' }}" href="{{ url_for('calendar_view', view='day', date=anchor.isoformat()) }}">Day</a>
+              <a class="btn btn-sm {{ 'btn-primary' if view == 'week' else 'btn-outline-primary' }}" href="{{ url_for('calendar_view', view='week', date=anchor.isoformat()) }}">Week</a>
+              <a class="btn btn-sm {{ 'btn-primary' if view == 'month' else 'btn-outline-primary' }}" href="{{ url_for('calendar_view', view='month', date=anchor.isoformat()) }}">Month</a>
+            </div>
+            <div class="btn-group">
+              <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('calendar_view', view=view, date=prev_date) }}">&larr;</a>
+              <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('calendar_view', view=view, date=today_date) }}">Today</a>
+              <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('calendar_view', view=view, date=next_date) }}">&rarr;</a>
+            </div>
+          </div>
+        </div>
+
+        {% if view == "month" %}
+          <div class="month-grid">
+            {% for wd in ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] %}
+              <div class="month-weekday">{{ wd }}</div>
+            {% endfor %}
+            {% for d in days %}
+              {% set day_tasks = tasks_by_date.get(d.isoformat(), []) %}
+              <a
+                class="month-cell {{ 'is-outside' if d.month != current_month }} {{ 'is-today' if d == today }}"
+                href="{{ url_for('calendar_view', view='day', date=d.isoformat()) }}"
+              >
+                <div class="month-cell-date">{{ d.day }}</div>
+                {% for t in day_tasks[:3] %}
+                  <div class="month-task meta-urgency-{{ t.urgency | lower }}">{{ t.title }}</div>
+                {% endfor %}
+                {% if day_tasks | length > 3 %}
+                  <div class="month-more">+{{ day_tasks | length - 3 }} more</div>
+                {% endif %}
+                {% if day_tasks %}
+                  <div class="month-cell-dots">
+                    {% for t in day_tasks[:4] %}
+                      <span class="month-dot dot-urgency-{{ t.urgency | lower }}"></span>
+                    {% endfor %}
+                  </div>
+                {% endif %}
+              </a>
+            {% endfor %}
+          </div>
+
+        {% elif view == "week" %}
+          <div class="week-grid">
+            {% for d in days %}
+              {% set day_tasks = tasks_by_date.get(d.isoformat(), []) %}
+              <a class="week-column {{ 'is-today' if d == today }}" href="{{ url_for('calendar_view', view='day', date=d.isoformat()) }}">
+                <div class="week-column-header">{{ d.strftime('%a') }} {{ d.day }}</div>
+                {% for t in day_tasks %}
+                  <div class="week-task meta-urgency-{{ t.urgency | lower }}">
+                    {% if t.due_time_display %}<span class="week-task-time">{{ t.due_time_display }}</span>{% endif %}
+                    {{ t.title }}
+                  </div>
+                {% else %}
+                  <div class="week-empty">&mdash;</div>
+                {% endfor %}
+              </a>
+            {% endfor %}
+          </div>
+
+        {% else %}
+          {% set day_tasks = tasks_by_date.get(days[0].isoformat(), []) %}
+          <div class="card add-card border-0">
+            <div class="card-body p-0">
+              {% if day_tasks %}
+                <div class="list-group list-group-flush">
+                  {% for task in day_tasks %}
+                    {% include "_task_row.html" %}
+                  {% endfor %}
+                </div>
+              {% else %}
+                <p class="empty-state-global">Nothing due {{ 'today' if days[0] == today else 'on this day' }}.</p>
+              {% endif %}
+            </div>
+          </div>
+        {% endif %}
+{% endblock %}

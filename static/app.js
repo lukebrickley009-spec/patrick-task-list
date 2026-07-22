@@ -1,11 +1,10 @@
 document.addEventListener("DOMContentLoaded", () => {
-  const recurs = document.getElementById("recurs");
-  const detailWrap = document.getElementById("recur-detail-wrap");
-  if (!recurs || !detailWrap) return;
+  document.querySelectorAll("[data-recur-toggle]").forEach((checkbox) => {
+    const detail = document.querySelector(checkbox.dataset.recurToggle);
+    if (!detail) return;
 
-  const sync = () => {
-    detailWrap.classList.toggle("d-none", !recurs.checked);
-  };
-  recurs.addEventListener("change", sync);
-  sync();
+    const sync = () => detail.classList.toggle("d-none", !checkbox.checked);
+    checkbox.addEventListener("change", sync);
+    sync();
+  });
 });

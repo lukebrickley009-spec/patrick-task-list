@@ -1,15 +1,19 @@
+import calendar as calendar_module
 import os
+import secrets
 import sqlite3
 from datetime import date, datetime, timedelta
 from urllib.parse import urlencode
 
-from flask import Flask, flash, g, redirect, render_template, request, url_for
+from flask import Flask, flash, g, redirect, render_template, request, session, url_for
 
 
 DATABASE = os.path.join(os.path.dirname(__file__), "tasks.db")
 
 URGENCY_LEVELS = ("High", "Medium", "Low")
+URGENCY_RANK_SQL = "CASE urgency WHEN 'High' THEN 1 WHEN 'Medium' THEN 2 WHEN 'Low' THEN 3 END"
 RECURRENCE_UNITS = ("days", "weeks", "months")
+APP_PASSWORD = os.environ.get("APP_PASSWORD", "maggie")
 
 CATEGORY_ORDER = (
     "Overdue",
@@ -22,6 +26,7 @@ CATEGORY_ORDER = (
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-secret-key")
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
 
 
 def get_db():
@@ -36,6 +41,14 @@ def close_db(error=None):
     db = g.pop("db", None)
     if db is not None:
         db.close()
+
+
+@app.before_request
+def require_login():
+    if request.endpoint in ("login", "logout", "static"):
+        return
+    if not session.get("authed"):
+        return redirect(url_for("login", next=request.path))
 
 
 SCHEMA = """
@@ -54,6 +67,11 @@ SCHEMA = """
         created_at TEXT NOT NULL
     )
 """
+
+TASK_COLUMNS = (
+    "id, title, urgency, due_date, due_time, spot, location, "
+    "recurs, recurrence_interval, recurrence_unit, created_at"
+)
 
 
 def init_db():
@@ -198,15 +216,22 @@ def recurrence_display(row):
 
 
 def to_task_view(row):
+    category = categorize(row["due_date"])
     return {
         "id": row["id"],
         "title": row["title"],
         "urgency": row["urgency"],
         "due_date": row["due_date"],
         "due_time": row["due_time"],
+        "due_time_display": format_time_12h(row["due_time"]),
         "due_display": format_due_date(row["due_date"], row["due_time"]),
+        "is_overdue": category == "Overdue",
+        "is_due_today": category == "Today",
         "spot": row["spot"],
         "location": row["location"],
+        "recurs": row["recurs"],
+        "recurrence_interval": row["recurrence_interval"],
+        "recurrence_unit": row["recurrence_unit"],
         "recurrence_display": recurrence_display(row),
     }
 
@@ -242,14 +267,16 @@ def build_google_calendar_url(task):
     return "https://calendar.google.com/calendar/render?" + urlencode(params)
 
 
+GOOGLE_TASKS_URL = "https://tasks.google.com/"
+
+
 def fetch_grouped_tasks():
     db = get_db()
     rows = db.execute(
-        """
-        SELECT id, title, urgency, due_date, due_time, spot, location,
-               recurs, recurrence_interval, recurrence_unit, created_at
+        f"""
+        SELECT {TASK_COLUMNS}
         FROM tasks
-        ORDER BY (due_date IS NULL), due_date ASC, due_time ASC, created_at DESC
+        ORDER BY (due_date IS NULL), due_date ASC, {URGENCY_RANK_SQL}, due_time ASC, created_at DESC
         """
     ).fetchall()
 
@@ -257,6 +284,24 @@ def fetch_grouped_tasks():
     for row in rows:
         grouped[categorize(row["due_date"])].append(to_task_view(row))
     return grouped
+
+
+def fetch_tasks_by_date(start, end):
+    db = get_db()
+    rows = db.execute(
+        f"""
+        SELECT {TASK_COLUMNS}
+        FROM tasks
+        WHERE due_date BETWEEN ? AND ?
+        ORDER BY due_date ASC, {URGENCY_RANK_SQL}, due_time ASC, created_at DESC
+        """,
+        (start.isoformat(), end.isoformat()),
+    ).fetchall()
+
+    by_date = {}
+    for row in rows:
+        by_date.setdefault(row["due_date"], []).append(to_task_view(row))
+    return by_date
 
 
 def distinct_values(column):
@@ -269,6 +314,72 @@ def distinct_values(column):
         """
     ).fetchall()
     return [row[column] for row in rows]
+
+
+def parse_task_form(form):
+    """Validate and normalize the add/edit task form. Returns (data, error)."""
+    title = form.get("title", "").strip()
+    urgency = form.get("urgency", "Medium")
+    due_date = form.get("due_date", "").strip() or None
+    due_time = form.get("due_time", "").strip() or None
+    spot = form.get("spot", "").strip() or None
+    location = form.get("location", "").strip() or None
+    recurs = 1 if form.get("recurs") == "on" else 0
+    recurrence_interval_raw = form.get("recurrence_interval", "").strip()
+    recurrence_unit = form.get("recurrence_unit", "days")
+
+    if not title:
+        return None, "Task title is required."
+    if urgency not in URGENCY_LEVELS:
+        return None, "Choose a valid urgency."
+    if due_date and parse_due_date(due_date) is None:
+        return None, "Choose a valid due date."
+    if due_time and parse_due_time(due_time) is None:
+        return None, "Choose a valid due time."
+    if recurrence_unit not in RECURRENCE_UNITS:
+        return None, "Choose a valid recurrence unit."
+
+    if recurs:
+        try:
+            recurrence_interval = int(recurrence_interval_raw)
+        except ValueError:
+            recurrence_interval = 1
+        recurrence_interval = max(1, min(365, recurrence_interval))
+    else:
+        recurrence_interval = 1
+        recurrence_unit = "days"
+
+    return {
+        "title": title,
+        "urgency": urgency,
+        "due_date": due_date,
+        "due_time": due_time,
+        "spot": spot,
+        "location": location,
+        "recurs": recurs,
+        "recurrence_interval": recurrence_interval,
+        "recurrence_unit": recurrence_unit,
+    }, None
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    error = None
+    next_url = request.values.get("next") or url_for("index")
+    if request.method == "POST":
+        password = request.form.get("password", "")
+        if secrets.compare_digest(password, APP_PASSWORD):
+            session.permanent = True
+            session["authed"] = True
+            return redirect(request.form.get("next") or url_for("index"))
+        error = "Wrong password."
+    return render_template("login.html", error=error, next=next_url)
+
+
+@app.route("/logout", methods=["POST"])
+def logout():
+    session.pop("authed", None)
+    return redirect(url_for("login"))
 
 
 @app.route("/")
@@ -284,51 +395,72 @@ def index():
         spots=distinct_values("spot"),
         locations=distinct_values("location"),
         calendar_url_for_task=build_google_calendar_url,
+        google_tasks_url=GOOGLE_TASKS_URL,
+        redirect_to=request.full_path.rstrip("?"),
+    )
+
+
+@app.route("/calendar")
+def calendar_view():
+    init_db()
+    view = request.args.get("view", "week")
+    if view not in ("day", "week", "month"):
+        view = "week"
+    anchor = parse_due_date(request.args.get("date", "")) or date.today()
+    today = date.today()
+
+    if view == "day":
+        days = [anchor]
+        prev_date = anchor - timedelta(days=1)
+        next_date = anchor + timedelta(days=1)
+        title = f"{anchor:%A}, {anchor:%b} {anchor.day}, {anchor.year}"
+    elif view == "week":
+        start = anchor - timedelta(days=anchor.weekday())
+        days = [start + timedelta(days=i) for i in range(7)]
+        prev_date = start - timedelta(days=7)
+        next_date = start + timedelta(days=7)
+        title = f"Week of {days[0]:%b} {days[0].day} – {days[-1]:%b} {days[-1].day}, {days[-1].year}"
+    else:
+        cal = calendar_module.Calendar(firstweekday=0)
+        days = list(cal.itermonthdates(anchor.year, anchor.month))
+        prev_month_last_day = anchor.replace(day=1) - timedelta(days=1)
+        prev_date = prev_month_last_day.replace(day=1)
+        if anchor.month == 12:
+            next_date = date(anchor.year + 1, 1, 1)
+        else:
+            next_date = date(anchor.year, anchor.month + 1, 1)
+        title = f"{anchor:%B} {anchor.year}"
+
+    tasks_by_date = fetch_tasks_by_date(days[0], days[-1])
+
+    return render_template(
+        "calendar.html",
+        view=view,
+        anchor=anchor,
+        days=days,
+        tasks_by_date=tasks_by_date,
+        prev_date=prev_date.isoformat(),
+        next_date=next_date.isoformat(),
+        today_date=today.isoformat(),
+        title=title,
+        today=today,
+        current_month=anchor.month,
+        urgency_levels=URGENCY_LEVELS,
+        spots=distinct_values("spot"),
+        locations=distinct_values("location"),
+        calendar_url_for_task=build_google_calendar_url,
+        google_tasks_url=GOOGLE_TASKS_URL,
+        redirect_to=request.full_path.rstrip("?"),
     )
 
 
 @app.route("/tasks", methods=["POST"])
 def add_task():
     init_db()
-    title = request.form.get("title", "").strip()
-    urgency = request.form.get("urgency", "Medium")
-    due_date = request.form.get("due_date", "").strip() or None
-    due_time = request.form.get("due_time", "").strip() or None
-    spot = request.form.get("spot", "").strip() or None
-    location = request.form.get("location", "").strip() or None
-    recurs = 1 if request.form.get("recurs") == "on" else 0
-    recurrence_interval_raw = request.form.get("recurrence_interval", "").strip()
-    recurrence_unit = request.form.get("recurrence_unit", "days")
-
-    if not title:
-        flash("Task title is required.", "error")
+    data, error = parse_task_form(request.form)
+    if error:
+        flash(error, "error")
         return redirect(url_for("index"))
-
-    if urgency not in URGENCY_LEVELS:
-        flash("Choose a valid urgency.", "error")
-        return redirect(url_for("index"))
-
-    if due_date and parse_due_date(due_date) is None:
-        flash("Choose a valid due date.", "error")
-        return redirect(url_for("index"))
-
-    if due_time and parse_due_time(due_time) is None:
-        flash("Choose a valid due time.", "error")
-        return redirect(url_for("index"))
-
-    if recurrence_unit not in RECURRENCE_UNITS:
-        flash("Choose a valid recurrence unit.", "error")
-        return redirect(url_for("index"))
-
-    if recurs:
-        try:
-            recurrence_interval = int(recurrence_interval_raw)
-        except ValueError:
-            recurrence_interval = 1
-        recurrence_interval = max(1, min(365, recurrence_interval))
-    else:
-        recurrence_interval = 1
-        recurrence_unit = "days"
 
     db = get_db()
     db.execute(
@@ -339,22 +471,57 @@ def add_task():
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
-            title,
-            urgency,
-            due_date,
-            due_time,
-            spot,
-            location,
-            recurs,
-            recurrence_interval,
-            recurrence_unit,
+            data["title"],
+            data["urgency"],
+            data["due_date"],
+            data["due_time"],
+            data["spot"],
+            data["location"],
+            data["recurs"],
+            data["recurrence_interval"],
+            data["recurrence_unit"],
             datetime.utcnow().isoformat(),
         ),
     )
     db.commit()
 
     flash("Task added.", "success")
-    return redirect(url_for("index"))
+    return redirect(request.form.get("redirect_to") or url_for("index"))
+
+
+@app.route("/tasks/<int:task_id>/edit", methods=["POST"])
+def edit_task(task_id):
+    init_db()
+    data, error = parse_task_form(request.form)
+    if error:
+        flash(error, "error")
+        return redirect(request.form.get("redirect_to") or url_for("index"))
+
+    db = get_db()
+    db.execute(
+        """
+        UPDATE tasks
+        SET title = ?, urgency = ?, due_date = ?, due_time = ?, spot = ?, location = ?,
+            recurs = ?, recurrence_interval = ?, recurrence_unit = ?
+        WHERE id = ?
+        """,
+        (
+            data["title"],
+            data["urgency"],
+            data["due_date"],
+            data["due_time"],
+            data["spot"],
+            data["location"],
+            data["recurs"],
+            data["recurrence_interval"],
+            data["recurrence_unit"],
+            task_id,
+        ),
+    )
+    db.commit()
+
+    flash("Task updated.", "success")
+    return redirect(request.form.get("redirect_to") or url_for("index"))
 
 
 @app.route("/tasks/<int:task_id>/delete", methods=["POST"])
@@ -364,7 +531,7 @@ def delete_task(task_id):
     db.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
     db.commit()
     flash("Task deleted.", "success")
-    return redirect(url_for("index"))
+    return redirect(request.form.get("redirect_to") or url_for("index"))
 
 
 if __name__ == "__main__":
