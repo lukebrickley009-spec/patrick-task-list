@@ -8,13 +8,8 @@ from flask import Flask, flash, g, redirect, render_template, request, url_for
 
 DATABASE = os.path.join(os.path.dirname(__file__), "tasks.db")
 
-RECURRENCE_TYPES = ("none", "daily", "every_n_days", "weekly", "monthly")
-RECURRENCE_LABELS = {
-    "none": "One-time",
-    "daily": "Repeats daily",
-    "weekly": "Repeats weekly",
-    "monthly": "Repeats monthly",
-}
+URGENCY_LEVELS = ("High", "Medium", "Low")
+RECURRENCE_UNITS = ("days", "weeks", "months")
 
 CATEGORY_ORDER = (
     "Overdue",
@@ -47,11 +42,15 @@ SCHEMA = """
     CREATE TABLE tasks (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         title TEXT NOT NULL,
+        urgency TEXT NOT NULL DEFAULT 'Medium' CHECK (urgency IN ('High', 'Medium', 'Low')),
         due_date TEXT,
+        due_time TEXT,
+        spot TEXT,
         location TEXT,
-        recurrence_type TEXT NOT NULL DEFAULT 'none'
-            CHECK (recurrence_type IN ('none', 'daily', 'every_n_days', 'weekly', 'monthly')),
-        recurrence_interval INTEGER,
+        recurs INTEGER NOT NULL DEFAULT 0,
+        recurrence_interval INTEGER NOT NULL DEFAULT 1,
+        recurrence_unit TEXT NOT NULL DEFAULT 'days'
+            CHECK (recurrence_unit IN ('days', 'weeks', 'months')),
         created_at TEXT NOT NULL
     )
 """
@@ -70,20 +69,52 @@ def init_db():
         return
 
     columns = {row["name"] for row in db.execute("PRAGMA table_info(tasks)")}
-    if "due_date" in columns:
+    if "spot" in columns and "urgency" in columns and "due_time" in columns:
         return
 
-    # Migrate from the legacy High/Medium/Low + is_recurring schema.
+    # Migrate from an earlier schema generation.
     db.execute(SCHEMA.replace("CREATE TABLE tasks", "CREATE TABLE tasks_new"))
     for row in db.execute("SELECT * FROM tasks").fetchall():
-        recurrence_type = "weekly" if row["is_recurring"] else "none"
+        old = dict(row)
+
+        urgency = old.get("urgency") if old.get("urgency") in URGENCY_LEVELS else "Medium"
+        due_date = old.get("due_date")
+        spot = old.get("location")  # earlier single "location" matches the new "spot" concept
+
+        old_recurrence_type = old.get("recurrence_type")
+        if old_recurrence_type is not None:
+            recurs = 0 if old_recurrence_type == "none" else 1
+            if old_recurrence_type == "every_n_days":
+                recurrence_interval = old.get("recurrence_interval") or 2
+                recurrence_unit = "days"
+            elif old_recurrence_type == "weekly":
+                recurrence_interval, recurrence_unit = 1, "weeks"
+            elif old_recurrence_type == "monthly":
+                recurrence_interval, recurrence_unit = 1, "months"
+            else:
+                recurrence_interval, recurrence_unit = 1, "days"
+        else:
+            recurs = 1 if old.get("is_recurring") else 0
+            recurrence_interval, recurrence_unit = 1, "days"
+
         db.execute(
             """
             INSERT INTO tasks_new
-                (id, title, due_date, location, recurrence_type, recurrence_interval, created_at)
-            VALUES (?, ?, NULL, NULL, ?, NULL, ?)
+                (id, title, urgency, due_date, due_time, spot, location,
+                 recurs, recurrence_interval, recurrence_unit, created_at)
+            VALUES (?, ?, ?, ?, NULL, ?, NULL, ?, ?, ?, ?)
             """,
-            (row["id"], row["title"], recurrence_type, row["created_at"]),
+            (
+                old["id"],
+                old["title"],
+                urgency,
+                due_date,
+                spot,
+                recurs,
+                recurrence_interval,
+                recurrence_unit,
+                old["created_at"],
+            ),
         )
     db.execute("DROP TABLE tasks")
     db.execute("ALTER TABLE tasks_new RENAME TO tasks")
@@ -97,6 +128,28 @@ def parse_due_date(value):
         return datetime.strptime(value, "%Y-%m-%d").date()
     except ValueError:
         return None
+
+
+def parse_due_time(value):
+    if not value:
+        return None
+    try:
+        hour, minute = map(int, value.split(":")[:2])
+        if not (0 <= hour <= 23 and 0 <= minute <= 59):
+            return None
+        return hour, minute
+    except (ValueError, TypeError):
+        return None
+
+
+def format_time_12h(due_time_str):
+    parsed = parse_due_time(due_time_str)
+    if parsed is None:
+        return None
+    hour, minute = parsed
+    period = "AM" if hour < 12 else "PM"
+    hour12 = hour % 12 or 12
+    return f"{hour12}:{minute:02d} {period}"
 
 
 def categorize(due_date_str):
@@ -115,36 +168,44 @@ def categorize(due_date_str):
     return "Next Few Months"
 
 
-def format_due_date(due_date_str):
+def format_due_date(due_date_str, due_time_str):
     due = parse_due_date(due_date_str)
     if due is None:
         return None
-    formatted = f"{due:%b} {due.day}, {due.year}"
+    date_part = f"{due:%b} {due.day}, {due.year}"
+    time_label = format_time_12h(due_time_str)
+    if time_label:
+        date_part += f" at {time_label}"
+
     delta = (due - date.today()).days
     if delta < 0:
         days = abs(delta)
-        return f"Overdue by {days} day{'s' if days != 1 else ''} ({formatted})"
+        return f"Overdue by {days} day{'s' if days != 1 else ''} ({date_part})"
     if delta == 0:
-        return f"Today ({formatted})"
+        return f"Today ({date_part})"
     if delta == 1:
-        return f"Tomorrow ({formatted})"
-    return formatted
+        return f"Tomorrow ({date_part})"
+    return date_part
 
 
 def recurrence_display(row):
-    recurrence_type = row["recurrence_type"]
-    if recurrence_type == "every_n_days":
-        n = row["recurrence_interval"] or 2
-        return f"Repeats every {n} days"
-    return RECURRENCE_LABELS.get(recurrence_type, "One-time")
+    if not row["recurs"]:
+        return "One-time"
+    n = row["recurrence_interval"] or 1
+    unit = row["recurrence_unit"] or "days"
+    unit_label = unit[:-1] if n == 1 else unit
+    return f"Repeats every {n} {unit_label}"
 
 
 def to_task_view(row):
     return {
         "id": row["id"],
         "title": row["title"],
+        "urgency": row["urgency"],
         "due_date": row["due_date"],
-        "due_display": format_due_date(row["due_date"]),
+        "due_time": row["due_time"],
+        "due_display": format_due_date(row["due_date"], row["due_time"]),
+        "spot": row["spot"],
         "location": row["location"],
         "recurrence_display": recurrence_display(row),
     }
@@ -152,9 +213,20 @@ def to_task_view(row):
 
 def build_google_calendar_url(task):
     due = parse_due_date(task["due_date"]) or date.today()
-    next_day = due + timedelta(days=1)
+    time_parts = parse_due_time(task["due_time"])
 
-    details_lines = []
+    if time_parts:
+        hour, minute = time_parts
+        start = datetime(due.year, due.month, due.day, hour, minute)
+        end = start + timedelta(hours=1)
+        dates_param = f"{start:%Y%m%dT%H%M%S}/{end:%Y%m%dT%H%M%S}"
+    else:
+        next_day = due + timedelta(days=1)
+        dates_param = f"{due:%Y%m%d}/{next_day:%Y%m%d}"
+
+    details_lines = [f"Urgency: {task['urgency']}"]
+    if task["spot"]:
+        details_lines.append(f"Doing it from: {task['spot']}")
     if task["location"]:
         details_lines.append(f"Location: {task['location']}")
     details_lines.append(task["recurrence_display"])
@@ -162,7 +234,7 @@ def build_google_calendar_url(task):
     params = {
         "action": "TEMPLATE",
         "text": task["title"],
-        "dates": f"{due:%Y%m%d}/{next_day:%Y%m%d}",
+        "dates": dates_param,
         "details": "\n".join(details_lines),
     }
     if task["location"]:
@@ -174,9 +246,10 @@ def fetch_grouped_tasks():
     db = get_db()
     rows = db.execute(
         """
-        SELECT id, title, due_date, location, recurrence_type, recurrence_interval, created_at
+        SELECT id, title, urgency, due_date, due_time, spot, location,
+               recurs, recurrence_interval, recurrence_unit, created_at
         FROM tasks
-        ORDER BY (due_date IS NULL), due_date ASC, created_at DESC
+        ORDER BY (due_date IS NULL), due_date ASC, due_time ASC, created_at DESC
         """
     ).fetchall()
 
@@ -186,16 +259,16 @@ def fetch_grouped_tasks():
     return grouped
 
 
-def distinct_locations():
+def distinct_values(column):
     db = get_db()
     rows = db.execute(
-        """
-        SELECT DISTINCT location FROM tasks
-        WHERE location IS NOT NULL AND location != ''
-        ORDER BY location
+        f"""
+        SELECT DISTINCT {column} FROM tasks
+        WHERE {column} IS NOT NULL AND {column} != ''
+        ORDER BY {column}
         """
     ).fetchall()
-    return [row["location"] for row in rows]
+    return [row[column] for row in rows]
 
 
 @app.route("/")
@@ -207,7 +280,9 @@ def index():
         grouped_tasks=grouped_tasks,
         category_order=CATEGORY_ORDER,
         total_tasks=sum(len(tasks) for tasks in grouped_tasks.values()),
-        locations=distinct_locations(),
+        urgency_levels=URGENCY_LEVELS,
+        spots=distinct_values("spot"),
+        locations=distinct_values("location"),
         calendar_url_for_task=build_google_calendar_url,
     )
 
@@ -216,43 +291,63 @@ def index():
 def add_task():
     init_db()
     title = request.form.get("title", "").strip()
+    urgency = request.form.get("urgency", "Medium")
     due_date = request.form.get("due_date", "").strip() or None
+    due_time = request.form.get("due_time", "").strip() or None
+    spot = request.form.get("spot", "").strip() or None
     location = request.form.get("location", "").strip() or None
-    recurrence_type = request.form.get("recurrence_type", "none")
+    recurs = 1 if request.form.get("recurs") == "on" else 0
     recurrence_interval_raw = request.form.get("recurrence_interval", "").strip()
+    recurrence_unit = request.form.get("recurrence_unit", "days")
 
     if not title:
         flash("Task title is required.", "error")
         return redirect(url_for("index"))
 
-    if recurrence_type not in RECURRENCE_TYPES:
-        flash("Choose a valid recurrence.", "error")
+    if urgency not in URGENCY_LEVELS:
+        flash("Choose a valid urgency.", "error")
         return redirect(url_for("index"))
 
     if due_date and parse_due_date(due_date) is None:
         flash("Choose a valid due date.", "error")
         return redirect(url_for("index"))
 
-    recurrence_interval = None
-    if recurrence_type == "every_n_days":
+    if due_time and parse_due_time(due_time) is None:
+        flash("Choose a valid due time.", "error")
+        return redirect(url_for("index"))
+
+    if recurrence_unit not in RECURRENCE_UNITS:
+        flash("Choose a valid recurrence unit.", "error")
+        return redirect(url_for("index"))
+
+    if recurs:
         try:
             recurrence_interval = int(recurrence_interval_raw)
         except ValueError:
-            recurrence_interval = 2
-        recurrence_interval = max(2, min(365, recurrence_interval))
+            recurrence_interval = 1
+        recurrence_interval = max(1, min(365, recurrence_interval))
+    else:
+        recurrence_interval = 1
+        recurrence_unit = "days"
 
     db = get_db()
     db.execute(
         """
-        INSERT INTO tasks (title, due_date, location, recurrence_type, recurrence_interval, created_at)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO tasks
+            (title, urgency, due_date, due_time, spot, location,
+             recurs, recurrence_interval, recurrence_unit, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             title,
+            urgency,
             due_date,
+            due_time,
+            spot,
             location,
-            recurrence_type,
+            recurs,
             recurrence_interval,
+            recurrence_unit,
             datetime.utcnow().isoformat(),
         ),
     )

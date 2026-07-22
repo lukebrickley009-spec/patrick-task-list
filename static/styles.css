@@ -60,20 +60,35 @@ body {
   flex: 2 1 240px;
 }
 
+.field-urgency {
+  flex: 1 1 140px;
+}
+
 .field-due {
-  flex: 1 1 170px;
+  flex: 1 1 160px;
 }
 
+.field-due-time {
+  flex: 1 1 140px;
+}
+
+.field-spot,
 .field-location {
-  flex: 1.3 1 200px;
-}
-
-.field-recurrence {
   flex: 1.2 1 190px;
 }
 
-.field-interval {
-  flex: 1 1 160px;
+.field-recurs {
+  flex: 0 1 120px;
+}
+
+.field-recur-detail {
+  flex: 1 1 200px;
+}
+
+.recurs-check {
+  align-items: center;
+  display: flex;
+  min-height: 58px;
 }
 
 .field-submit {
@@ -243,6 +258,28 @@ body {
   color: #ffb08a;
 }
 
+.meta-urgency-high {
+  background: rgba(255, 59, 92, 0.12);
+  border-color: rgba(255, 59, 92, 0.4);
+  color: #ff8fa0;
+}
+
+.meta-urgency-medium {
+  background: rgba(255, 176, 32, 0.12);
+  border-color: rgba(255, 176, 32, 0.4);
+  color: #ffd28a;
+}
+
+.meta-urgency-low {
+  background: rgba(45, 212, 167, 0.12);
+  border-color: rgba(45, 212, 167, 0.4);
+  color: #8ff0d3;
+}
+
+.meta-spot::before {
+  content: "\1FA91  ";
+}
+
 .meta-location::before {
   content: "\1F4CD  ";
 }
@@ -290,10 +327,13 @@ body {
   }
 
   .field-title,
+  .field-urgency,
   .field-due,
+  .field-due-time,
+  .field-spot,
   .field-location,
-  .field-recurrence,
-  .field-interval,
+  .field-recurs,
+  .field-recur-detail,
   .field-submit {
     flex-basis: auto;
   }

@@ -17,7 +17,7 @@
           <div>
             <p class="eyebrow mb-1">Task List</p>
             <h1 class="display-title mb-1">Everything on deck</h1>
-            <p class="text-body-secondary mb-0">Grouped by due date, with location and recurrence at a glance.</p>
+            <p class="text-body-secondary mb-0">Grouped by due date, with urgency, timing, and location at a glance.</p>
           </div>
           <div class="summary-pill">{{ total_tasks }} total</div>
         </header>
@@ -51,9 +51,41 @@
                 >
               </div>
 
+              <div class="field-urgency">
+                <label for="urgency" class="form-label">Urgency</label>
+                <select id="urgency" name="urgency" class="form-select form-select-lg">
+                  {% for level in urgency_levels %}
+                    <option value="{{ level }}" {{ 'selected' if level == 'Medium' }}>{{ level }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+
               <div class="field-due">
                 <label for="due_date" class="form-label">Due date</label>
                 <input id="due_date" name="due_date" class="form-control form-control-lg" type="date">
+              </div>
+
+              <div class="field-due-time">
+                <label for="due_time" class="form-label">Due time</label>
+                <input id="due_time" name="due_time" class="form-control form-control-lg" type="time">
+              </div>
+
+              <div class="field-spot">
+                <label for="spot" class="form-label">Doing it from</label>
+                <input
+                  id="spot"
+                  name="spot"
+                  class="form-control form-control-lg"
+                  type="text"
+                  list="spot-options"
+                  placeholder="e.g. In Bed, Office, Kitchen table"
+                  autocomplete="off"
+                >
+                <datalist id="spot-options">
+                  {% for spot in spots %}
+                    <option value="{{ spot }}"></option>
+                  {% endfor %}
+                </datalist>
               </div>
 
               <div class="field-location">
@@ -64,7 +96,7 @@
                   class="form-control form-control-lg"
                   type="text"
                   list="location-options"
-                  placeholder="e.g. Kitchen, Office, Plane"
+                  placeholder="e.g. Home, NYC Apartment"
                   autocomplete="off"
                 >
                 <datalist id="location-options">
@@ -74,18 +106,15 @@
                 </datalist>
               </div>
 
-              <div class="field-recurrence">
-                <label for="recurrence_type" class="form-label">Recurrence</label>
-                <select id="recurrence_type" name="recurrence_type" class="form-select form-select-lg">
-                  <option value="none" selected>Does not repeat</option>
-                  <option value="daily">Daily</option>
-                  <option value="every_n_days">Every few days&hellip;</option>
-                  <option value="weekly">Weekly</option>
-                  <option value="monthly">Monthly</option>
-                </select>
+              <div class="field-recurs">
+                <span class="form-label d-block invisible">Repeats</span>
+                <div class="form-check form-switch recurs-check">
+                  <input class="form-check-input" type="checkbox" id="recurs" name="recurs">
+                  <label class="form-check-label" for="recurs">Repeats</label>
+                </div>
               </div>
 
-              <div class="field-interval d-none" id="recurrence-interval-wrap">
+              <div class="field-recur-detail d-none" id="recur-detail-wrap">
                 <label for="recurrence_interval" class="form-label">Every</label>
                 <div class="input-group input-group-lg">
                   <input
@@ -93,11 +122,15 @@
                     name="recurrence_interval"
                     class="form-control"
                     type="number"
-                    min="2"
+                    min="1"
                     max="365"
-                    value="2"
+                    value="1"
                   >
-                  <span class="input-group-text">days</span>
+                  <select id="recurrence_unit" name="recurrence_unit" class="form-select">
+                    <option value="days" selected>Days</option>
+                    <option value="weeks">Weeks</option>
+                    <option value="months">Months</option>
+                  </select>
                 </div>
               </div>
 
@@ -128,12 +161,17 @@
                 <div class="card-body p-0">
                   <div class="list-group list-group-flush">
                     {% for task in tasks %}
+                      {% set uslug = task.urgency | lower %}
                       <div class="list-group-item task-row">
                         <div class="task-main">
                           <div class="fw-semibold task-title">{{ task.title }}</div>
                           <div class="task-meta">
+                            <span class="meta-chip meta-urgency-{{ uslug }}">{{ task.urgency }}</span>
                             {% if task.due_display %}
                               <span class="meta-chip meta-due-{{ slug }}">{{ task.due_display }}</span>
+                            {% endif %}
+                            {% if task.spot %}
+                              <span class="meta-chip meta-spot">{{ task.spot }}</span>
                             {% endif %}
                             {% if task.location %}
                               <span class="meta-chip meta-location">{{ task.location }}</span>

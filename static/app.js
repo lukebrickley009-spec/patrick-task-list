@@ -1,11 +1,11 @@
 document.addEventListener("DOMContentLoaded", () => {
-  const recurrenceType = document.getElementById("recurrence_type");
-  const intervalWrap = document.getElementById("recurrence-interval-wrap");
-  if (!recurrenceType || !intervalWrap) return;
+  const recurs = document.getElementById("recurs");
+  const detailWrap = document.getElementById("recur-detail-wrap");
+  if (!recurs || !detailWrap) return;
 
   const sync = () => {
-    intervalWrap.classList.toggle("d-none", recurrenceType.value !== "every_n_days");
+    detailWrap.classList.toggle("d-none", !recurs.checked);
   };
-  recurrenceType.addEventListener("change", sync);
+  recurs.addEventListener("change", sync);
   sync();
 });
